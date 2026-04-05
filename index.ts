@@ -1,45 +1,18 @@
-import { db } from './db'
+import { httpRouter } from "./routes/http_routes";
+import { wsRouter } from "./routes/ws_routes";
+import { chatWebSocket } from "./websockets/chat_ws";
 
 const server = Bun.serve({
   port: 3000,
 
   fetch(req, server) {
-    const url = new URL(req.url);
+    const isWs = wsRouter(req, server);
+    if (isWs) return;
 
-    if (url.pathname === "/ws") {
-      const upgraded = server.upgrade(req);
-
-      if (upgraded) return; 
-      return new Response("Upgrade failed", { status: 500 });
-    }
-
-    if (url.pathname === "/") {
-      return (async () => {
-        const result = await db`SELECT 1 + 1 as sum`;
-        return new Response(`Resultado: ${result[0].sum}`);
-      })();
-    }
-
-    return new Response("Not found", { status: 404 });
+    return httpRouter(req);
   },
 
-  websocket: {
-    open(ws) {
-      console.log("Cliente conectado");
-      ws.send("Bem-vindo!");
-    },
-
-    message(ws, message) {
-      console.log("Recebido:", message);
-
-      // echo
-      ws.send(`Você disse: ${message}`);
-    },
-
-    close(ws) {
-      console.log("Cliente desconectado");
-    },
-  },
+  websocket: chatWebSocket,
 });
 
 console.log(`Listening on ${server.url}`);
